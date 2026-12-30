@@ -1,0 +1,33 @@
+# macOS
+.DS_Store
+._*
+
+# Python
+__pycache__/
+*.pyc
+venv/
+.venv/
+*.egg-info/
+
+# 大容量・バイナリ成果物(スクリプトと軽い解析のみ追跡)
+*.xtc
+*.trr
+*.dcd
+*.nc
+*.mdcrd
+*.rst
+*.rst7
+*.parm7
+*.prmtop
+*.gro
+*.tpr
+*.cpt
+*.edr
+*.pdb
+*.tiff
+*.tif
+*.png
+*.jpg
+*.mp4
+*.zip
+*.tar.gz

@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>block-partition-cover — 少ない部品で組合せを作る</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --ink:#1b1b1b; --dim:#666; --line:#d8d8d8; --hl:#0b5fa5; --bg:#fcfcfa; }
+  body { max-width: 46rem; margin: 0 auto; padding: 2.5rem 1.2rem 6rem; background: var(--bg);
+         color: var(--ink); font: 16px/1.75 "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif; }
+  h1 { font-size: 1.6rem; line-height: 1.3; margin: 0 0 .3rem; }
+  h2 { font-size: 1.15rem; margin: 2.6rem 0 .6rem; padding-bottom: .3rem; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 1rem; margin: 1.6rem 0 .4rem; }
+  .lead { color: var(--dim); margin: 0 0 2rem; }
+  code, pre, .m { font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+  code { font-size: .9em; background: #efefec; padding: .1em .35em; border-radius: 3px; }
+  pre { background: #efefec; padding: .8rem 1rem; border-radius: 5px; overflow-x: auto; font-size: .85rem; line-height: 1.6; }
+  pre code { background: none; padding: 0; }
+  table { border-collapse: collapse; margin: .8rem 0; font-size: .92rem; }
+  th, td { border: 1px solid var(--line); padding: .35rem .7rem; text-align: left; }
+  th { background: #f0efea; font-weight: 600; }
+  .grid { border-collapse: collapse; font-size: .8rem; }
+  .grid td { border: 1px solid #ccc; width: 1.5rem; height: 1.5rem; text-align: center; padding: 0; }
+  .grid td.on { background: var(--hl); color: #fff; }
+  .grid td.lab { border: none; width: auto; padding-right: .5rem; color: var(--dim); text-align: right; }
+  .grid td.cut { border-left: 2.5px solid #c0392b; }
+  .note { border-left: 3px solid var(--line); padding: .1rem 0 .1rem 1rem; color: var(--dim); font-size: .93rem; }
+  figure { margin: 1.2rem 0; }
+  figcaption { color: var(--dim); font-size: .85rem; margin-top: .4rem; }
+  a { color: var(--hl); }
+  footer { margin-top: 4rem; padding-top: 1rem; border-top: 1px solid var(--line); color: var(--dim); font-size: .85rem; }
+</style>
+
+<h1>block-partition-cover</h1>
+<p class="lead">たくさんの組合せを、少ない種類の部品で組み立てる。その分け方を厳密に選ぶソルバーです。</p>
+
+<h2>1. どこから来た問題か</h2>
+<p>
+タンパク質のアラニンスキャンでは、「この残基とこの残基をまとめて置換したらどうなるか」という
+<strong>変異の組合せ</strong>をいくつも作ります。組合せごとに全長を合成すると高くつくので、
+配列をいくつかの区間に切り、区間ごとに用意した断片(ブロック)をつなぎ替えて作ります。
+</p>
+<p>
+ここで効くのが<strong>切る場所</strong>です。切り方を変えると、同じ組合せを作るのに必要な
+ブロックの種類の数が変わります。種類が少ないほど、注文する断片が減ります。
+「どこで切り、どの組合せを作るか」を同時に決めるのが、このソルバーの仕事です。
+</p>
+<p class="note">
+このページの例はすべて作った数字です。元になった実際の実験の残基や結果は載せていません。
+</p>
+
+<h2>2. 入力と出力</h2>
+<p>入力は 0/1 の行列です。行が作りたい組合せ、列が位置で、1 はその位置を変える、0 は変えないことを表します。</p>
+
+<table class="grid">
+  <tr><td class="lab"></td><td>p1</td><td>p2</td><td>p3</td><td>p4</td><td>p5</td><td>p6</td><td>p7</td><td>p8</td></tr>
+  <tr><td class="lab">組合せ 1</td><td>0</td><td class="on">1</td><td>0</td><td>0</td><td>0</td><td class="on">1</td><td>0</td><td class="on">1</td></tr>
+  <tr><td class="lab">組合せ 2</td><td>0</td><td class="on">1</td><td>0</td><td class="on">1</td><td>0</td><td class="on">1</td><td>0</td><td>0</td></tr>
+  <tr><td class="lab">組合せ 3</td><td>0</td><td class="on">1</td><td>0</td><td class="on">1</td><td class="on">1</td><td>0</td><td>0</td><td>0</td></tr>
+  <tr><td class="lab">…</td><td colspan="8" style="border:none;color:#666;padding-left:.4rem">(全部で 10 行)</td></tr>
+</table>
+
+<p>出力は、切る場所と、区間ごとに必要なブロックの一覧です。10 行すべてを作るなら、答えは 2+2+2+2 の 4 分割で 12 ブロックでした。</p>
+
+<table class="grid">
+  <tr><td class="lab"></td><td>p1</td><td>p2</td><td class="cut">p3</td><td>p4</td><td class="cut">p5</td><td>p6</td><td class="cut">p7</td><td>p8</td></tr>
+  <tr><td class="lab">組合せ 1</td><td>0</td><td class="on">1</td><td class="cut">0</td><td>0</td><td class="cut">0</td><td class="on">1</td><td class="cut">0</td><td class="on">1</td></tr>
+  <tr><td class="lab">組合せ 2</td><td>0</td><td class="on">1</td><td class="cut">0</td><td class="on">1</td><td class="cut">0</td><td class="on">1</td><td class="cut">0</td><td>0</td></tr>
+  <tr><td class="lab">組合せ 3</td><td>0</td><td class="on">1</td><td class="cut">0</td><td class="on">1</td><td class="cut">1</td><td>0</td><td class="cut">0</td><td>0</td></tr>
+</table>
+
+<pre><code>$ python3 block_cover.py data/example.json --mode dp --widths 2,3,4
+
+minimum blocks = 12
+partition = 2+2+2+2   keep 10/10
+  seg1 ['p1', 'p2']: 01, 10, 11   [3]
+  seg2 ['p3', 'p4']: 00, 01, 10   [3]
+  seg3 ['p5', 'p6']: 00, 01, 10   [3]
+  seg4 ['p7', 'p8']: 00, 01, 10   [3]
+  total = 12</code></pre>
+
+<p>
+作る組合せを少し減らしてよいなら、答えは変わります。10 行のうち 7 行でよい(ただし 1 行目と 2 行目は必ず作る)とすると、
+分割は 4+4 に変わり、ブロックは 9 個で済みました。
+<strong>どの行を捨てるかで、最適な切り方そのものが変わる</strong>ところが、この問題の難しさです。
+</p>
+
+<table>
+  <tr><th>作る組合せ</th><th>最適な分割</th><th>ブロック数</th></tr>
+  <tr><td>10 行すべて</td><td>2+2+2+2</td><td>12</td></tr>
+  <tr><td>8 行以上</td><td>2+2+2+2</td><td>11</td></tr>
+  <tr><td>7 行以上</td><td>4+4</td><td>9</td></tr>
+  <tr><td>6 行以上</td><td>4+4</td><td>8</td></tr>
+</table>
+
+<h2>3. 行列が出てくるのに、ランクでは解けない</h2>
+<p>
+0/1 の行列を小さくまとめる話なので、ランクや特異値分解(SVD)が使えそうに見えます。使えません。
+数えているのが<strong>種類の数(集合の大きさ)</strong>で、<strong>次元(ランク)</strong>ではないからです。
+</p>
+<p>
+たとえば <code class="m">{00, 01, 11}</code> は、違うビット列が 3 つなので種類は 3 です。
+一方、GF(2) 上のランクは 2 です(<code class="m">00</code> はゼロベクトル、<code class="m">11</code> と <code class="m">01</code> の 2 本で全部が張れてしまう)。
+部品は足し算で作れても、注文は 3 種類しなければなりません。測っている量が違います。
+</p>
+
+<h2>4. 作る組合せを固定すれば、最短路の問題になる</h2>
+<p>
+捨てる行がないなら、区間ごとの費用は他の区間と関係なく決まります。費用が足し算で分かれるので、
+<strong>グラフの最短路</strong>に書き換えられます。点は切れ目の位置 <code class="m">0, 1, …, N</code>、
+辺は許された幅の区間、辺の重みはその区間に現れる違うビット列の数です。
+左端から右端までの最も軽い道が、最適な分割そのものです。
+</p>
+
+<figure>
+<svg viewBox="0 0 660 190" width="100%" role="img" aria-label="切れ目を点、区間を辺とするグラフの最短路">
+  <g font-family="ui-monospace, Menlo, monospace" font-size="13">
+    <path d="M40 120 Q 115 55 190 120" fill="none" stroke="#c0392b" stroke-width="2.5"/>
+    <path d="M190 120 Q 265 55 340 120" fill="none" stroke="#c0392b" stroke-width="2.5"/>
+    <path d="M340 120 Q 415 55 490 120" fill="none" stroke="#c0392b" stroke-width="2.5"/>
+    <path d="M490 120 Q 565 55 640 120" fill="none" stroke="#c0392b" stroke-width="2.5"/>
+    <path d="M40 120 Q 190 185 340 120" fill="none" stroke="#aaa" stroke-width="1.5"/>
+    <path d="M190 120 Q 340 185 490 120" fill="none" stroke="#aaa" stroke-width="1.5"/>
+    <path d="M340 120 Q 490 185 640 120" fill="none" stroke="#aaa" stroke-width="1.5"/>
+    <g fill="#1b1b1b">
+      <circle cx="40" cy="120" r="7"/><circle cx="190" cy="120" r="7"/><circle cx="340" cy="120" r="7"/>
+      <circle cx="490" cy="120" r="7"/><circle cx="640" cy="120" r="7"/>
+    </g>
+    <g fill="#666" text-anchor="middle">
+      <text x="40" y="148">0</text><text x="190" y="148">2</text><text x="340" y="148">4</text>
+      <text x="490" y="148">6</text><text x="640" y="148">8</text>
+    </g>
+    <g fill="#c0392b" text-anchor="middle">
+      <text x="115" y="78">3</text><text x="265" y="78">3</text><text x="415" y="78">3</text><text x="565" y="78">3</text>
+    </g>
+    <g fill="#888" text-anchor="middle">
+      <text x="190" y="178">7</text><text x="340" y="178">7</text><text x="490" y="178">7</text>
+    </g>
+    <text x="40" y="28" fill="#666">切れ目の位置を点、幅 2〜4 の区間を辺にする。辺の重み = その区間の違うビット列の数。</text>
+    <text x="40" y="46" fill="#c0392b">赤い道(幅 2 を 4 つ)の合計 12 が最小。</text>
+  </g>
+</svg>
+<figcaption>幅 4 の辺(灰色)は 1 本で 7 かかるため、ここでは幅 2 を並べたほうが安く済みます(4+4 なら 14)。これらの重みは同梱の例のデータで実際に数えた値です。</figcaption>
+</figure>
+
+<p>
+計算は列の数の 2 乗に比例する程度で済み、答えは厳密です(近似ではありません)。
+実測では、30 行 80 列でも一瞬で終わります。
+</p>
+
+<h2>5. 作る組合せを選べるなら、整数計画になる</h2>
+<p>
+1 行捨てると、その行が使っていたブロックがすべての区間から同時に消える可能性があります。
+区間ごとに分けて考えられなくなるので、最短路では解けません。そこで 0/1 の整数計画にします。
+</p>
+<pre><code>変数  x_r ∈ {0,1}   組合せ r を作るか
+      y_b ∈ {0,1}   ブロック b を注文するか
+制約  y_b ≥ x_r     作る組合せが要るブロックは必ず注文する
+      Σ x_r ≥ cover 決めた数以上の組合せを作る
+      x_r = 1       必ず作りたい組合せ
+目的  min Σ y_b     注文するブロックの種類を最小にする</code></pre>
+<p>
+分割ごとにこれを解き、分割の間で最良を取ります。小さい問題では厳密に解けます。
+実測では、12 行 28 列、作る行数の下限を 8 としたとき 21 秒。30 列あたりが実用の上限です。
+</p>
+<p class="note">
+集合被覆に似ていますが、向きが逆です。ふつうの集合被覆は、決まった対象を覆う集合を選びます。
+ここでは、選んだ行が要求するブロックの和集合を小さくします。
+</p>
+
+<h2>6. 先行する方法との違い</h2>
+<p>
+DNA の断片への分割と再利用を最適化する方法は、すでにいくつもあります。
+</p>
+<ul>
+  <li>Blakes et al. (2014) <em>ACS Synth. Biol.</em> — 多段の組立で、共通の中間体の再利用を増やす。
+    <a href="https://doi.org/10.1021/sb400161v">10.1021/sb400161v</a></li>
+  <li>Hoch et al. (2023) GGAssembler — 位置ごとの多様性の指定から、断片の分割を最短路で経済化する。
+    <a href="https://doi.org/10.1101/2023.05.18.541394">10.1101/2023.05.18.541394</a></li>
+</ul>
+<p>
+違うのは入口です。これらは「各位置にどの変異を入れたいか」から出発します。
+このソルバーは、<strong>あらかじめ列挙された組合せの行</strong>から出発し、
+行どうしの相関を保ったまま、<strong>どの行を作るかと、共通の切れ目を同時に選びます</strong>。
+必ず作りたい行と、作る行数の下限も条件として入れられます。
+この形は、調べた範囲では見当たりませんでした(2026-12 時点。無いことの証明ではありません)。
+</p>
+
+<h2>7. 分かっていないこと</h2>
+<ul>
+  <li>行を選ぶ場合の厳密な計算量は未確定です。行を固定すれば最短路で厳密に解けます。</li>
+  <li>切れ目を固定して行だけを選ぶ場合は minimum k-union の特殊形ですが、
+    各区間から必ず 1 つ要素を取るという構造があるため、一般の結果をそのまま当てはめることはできません。</li>
+  <li>ブロックの種類の数を数えているだけで、断片の長さや注文先ごとの値段は見ていません。</li>
+</ul>
+
+<footer>
+  このページの数値は、同梱のソルバーを作った例のデータで実際に動かして得たものです。
+</footer>
